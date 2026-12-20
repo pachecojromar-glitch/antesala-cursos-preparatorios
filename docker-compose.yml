@@ -1,0 +1,52 @@
+name: antesala
+services:
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "${PUERTO:-8090}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://antesala:${DB_CLAVE:?Copia .env.example como .env}@db:5432/antesala
+      JWT_SECRETO: ${JWT_SECRETO:?Copia .env.example como .env}
+      CARGAR_DEMO: ${CARGAR_DEMO:-si}
+      URL_APP: ${URL_APP:-http://localhost:8090}
+      MODO_CORREO: smtp
+      SMTP_HOST: ${SMTP_HOST:-correo}
+      SMTP_PUERTO: ${SMTP_PUERTO:-1025}
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_CLAVE: ${SMTP_CLAVE:-}
+      SMTP_TLS: ${SMTP_TLS:-no}
+      CORREO_REMITENTE: ${CORREO_REMITENTE:-Antesala <no-responder@antesala.local>}
+    volumes:
+      - documentos:/proyecto/datos
+    depends_on:
+      db:
+        condition: service_healthy
+      correo:
+        condition: service_started
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: antesala
+      POSTGRES_PASSWORD: ${DB_CLAVE:?Copia .env.example como .env}
+      POSTGRES_DB: antesala
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U antesala"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Bandeja de correo de prueba: recibe los correos sin enviarlos a internet.
+  correo:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  base:
+  documentos:
